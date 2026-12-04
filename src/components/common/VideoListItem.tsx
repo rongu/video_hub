@@ -1,5 +1,5 @@
 ﻿import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { PlayCircle, Edit2, Trash2, Save, X, Bookmark, FileText, HelpCircle, Headphones, LayoutTemplate } from 'lucide-react';
+import { PlayCircle, Edit2, Trash2, Save, X, Bookmark, FileText, HelpCircle, Headphones, LayoutTemplate, Code2 } from 'lucide-react';
 import { type Video, tr_h } from '../../services/firebase'; 
 
 interface VideoListItemProps {
@@ -80,6 +80,7 @@ const VideoListItem: React.FC<VideoListItemProps> = ({
     const renderTypeIcon = () => {
         if (video.type === 'quiz') return <HelpCircle className="flex-shrink-0 h-8 w-8 text-orange-500 ml-4 hover:text-orange-600 transition" />;
         if (video.type === 'text') return <FileText className="flex-shrink-0 h-8 w-8 text-green-500 ml-4 hover:text-green-600 transition" />;
+        if (video.type === 'html') return <Code2 className="flex-shrink-0 h-8 w-8 text-violet-500 ml-4 hover:text-violet-600 transition" />;
         if (video.type === 'audio') return <Headphones className="flex-shrink-0 h-8 w-8 text-amber-500 ml-4 hover:text-amber-600 transition" />;
         if (video.type === 'custom') return <LayoutTemplate className="flex-shrink-0 h-8 w-8 text-pink-500 ml-4 hover:text-pink-600 transition" />;
         return <PlayCircle className="flex-shrink-0 h-8 w-8 text-[#1A73E8] ml-4 hover:text-blue-700 transition" />;
@@ -124,6 +125,7 @@ const VideoListItem: React.FC<VideoListItemProps> = ({
                         <span className={`flex-shrink-0 text-[10px] uppercase font-bold px-1.5 py-0.5 rounded text-white ${
                             video.type === 'quiz' ? 'bg-orange-400' : 
                             video.type === 'text' ? 'bg-green-400' :
+                            video.type === 'html' ? 'bg-violet-400' :
                             video.type === 'audio' ? 'bg-amber-400' :
                             'bg-pink-400'
                         }`}>

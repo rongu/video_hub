@@ -17,8 +17,9 @@ import {
 import { type User } from 'firebase/auth';
 import { 
     Loader2, X, UploadCloud, FileText, Zap, CheckCircle, 
-    ListPlus, Video as VideoIcon, FileQuestion, Save, Headphones, LayoutTemplate 
+    ListPlus, Video as VideoIcon, FileQuestion, Save, Headphones, LayoutTemplate, Code2, Eye, EyeOff 
 } from 'lucide-react';
+import HtmlFrame from '../common/HtmlFrame';
 import LessonBuilder from './LessonBuilder'; 
 
 interface CreateVideoFormProps {
@@ -47,6 +48,7 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
 
     // 1. STATE QUẢN LÝ LOẠI BÀI HỌC
     const [contentType, setContentType] = useState<LessonType>('video');
+    const [showHtmlPreview, setShowHtmlPreview] = useState(false);
     
     // Tạo ID nháp hoặc dùng ID cũ nếu đang edit
     const [draftVideoId] = useState(initialVideo?.id || generateVideoId());
@@ -103,7 +105,7 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
             // Load nội dung theo type
             if (initialVideo.type === 'custom') {
                 setLessonBlocks(initialVideo.blockData || []);
-            } else if (initialVideo.type === 'text') {
+            } else if (initialVideo.type === 'text' || initialVideo.type === 'html') {
                 setTextContent(initialVideo.content || '');
             } else if (initialVideo.type === 'quiz') {
                 setTextContent(initialVideo.quizData || '');
@@ -294,7 +296,7 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
 
                 if (isEditing) {
                     const updateData: any = { ...commonUpdateData };
-                    if (contentType === 'text') updateData.content = textContent;
+                    if (contentType === 'text' || contentType === 'html') updateData.content = textContent;
                     if (contentType === 'quiz') updateData.quizData = textContent;
 
                     await updateVideo(courseId, draftVideoId, updateData);
@@ -304,7 +306,7 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
                     await addVideo(
                         courseId, selectedSessionId, buildTitleField(), '', '', adminUser.uid, id,
                         contentType,
-                        contentType === 'text' ? textContent : '',
+                        contentType === 'text' || contentType === 'html' ? textContent : '',
                         contentType === 'quiz' ? textContent : ''
                     );
                     setSuccess(`Đã thêm ${contentType} thành công!`);
@@ -350,6 +352,7 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
                     { id: 'audio', label: 'Audio', icon: Headphones, color: 'text-amber-600' },
                     { id: 'custom', label: 'Tương tác', icon: LayoutTemplate, color: 'text-pink-600' },
                     { id: 'text', label: 'Bài giảng', icon: FileText, color: 'text-green-600' },
+                    { id: 'html', label: 'HTML', icon: Code2, color: 'text-violet-600' },
                     { id: 'quiz', label: 'Quiz', icon: FileQuestion, color: 'text-orange-600' },
                 ].map((tab) => (
                     <button 
@@ -502,15 +505,30 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
                                 <input type="text" className="w-full p-3 border border-blue-200 rounded-lg outline-none focus:border-[#1A73E8] transition bg-blue-50/50" value={titleJa} onChange={(e) => setTitleJa(e.target.value)} placeholder="Tiêu đề tiếng Nhật (tùy chọn)..." />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">
-                                    {contentType === 'quiz' ? '3. Dữ liệu Quiz (JSON)' : '3. Nội dung Bài giảng (Markdown)'}
-                                </label>
-                                <textarea 
-                                    className="w-full p-3 border border-gray-300 rounded-lg h-48 font-mono text-sm focus:border-[#1A73E8] outline-none transition" 
-                                    value={textContent} 
-                                    onChange={(e) => setTextContent(e.target.value)} 
-                                    placeholder={contentType === 'quiz' ? '[{"question": "...", "answers": ["A", "B"], "correct": 0}]' : 'Nội dung bài học...'}
-                                />
+                                <div className="flex items-center justify-between mb-1">
+                                    <label className="block text-sm font-bold text-gray-700">
+                                        {contentType === 'quiz' ? '3. Dữ liệu Quiz (JSON)' : contentType === 'html' ? '3. Trang HTML (dán nguyên trang: <html>, <style>, <script>...)' : '3. Nội dung Bài giảng (Markdown)'}
+                                    </label>
+                                    {contentType === 'html' && (
+                                        <button type="button" onClick={() => setShowHtmlPreview(p => !p)} className="text-xs font-semibold text-[#1A73E8] hover:underline flex items-center gap-1">
+                                            {showHtmlPreview ? <><EyeOff size={14}/> Ẩn xem trước</> : <><Eye size={14}/> Xem trước</>}
+                                        </button>
+                                    )}
+                                </div>
+                                {contentType === 'html' && showHtmlPreview ? (
+                                    <div className="border border-gray-300 rounded-lg overflow-hidden">
+                                        {textContent.trim()
+                                            ? <HtmlFrame html={textContent} title="Xem trước HTML" className="h-[60vh]" />
+                                            : <p className="text-gray-400 text-sm p-4">Chưa có nội dung.</p>}
+                                    </div>
+                                ) : (
+                                    <textarea 
+                                        className={`w-full p-3 border border-gray-300 rounded-lg font-mono text-sm focus:border-[#1A73E8] outline-none transition ${contentType === 'html' ? 'h-80' : 'h-48'}`}
+                                        value={textContent} 
+                                        onChange={(e) => setTextContent(e.target.value)} 
+                                        placeholder={contentType === 'quiz' ? '[{"question": "...", "answers": ["A", "B"], "correct": 0}]' : contentType === 'html' ? '<!doctype html>\n<html>\n<head><meta charset="utf-8"><style>body{font-family:sans-serif}</style></head>\n<body>\n  <h1>Bài học</h1>\n</body>\n</html>' : 'Nội dung bài học...'}
+                                    />
+                                )}
                             </div>
                         </div>
                     )}

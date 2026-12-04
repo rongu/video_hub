@@ -17,7 +17,7 @@ import {
 // TYPES
 // =================================================================
 
-export type SecureContentFormat = 'text' | 'markdown';
+export type SecureContentFormat = 'text' | 'markdown' | 'html';
 
 export interface SecureContent {
     id: string;
@@ -275,7 +275,8 @@ export async function decryptSecureContent(item: SecureContent): Promise<string>
 
 /** Kích hoạt tải một chuỗi text về máy dưới dạng file. */
 export function triggerTextDownload(filename: string, text: string): void {
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const type = filename.toLowerCase().endsWith('.html') ? 'text/html;charset=utf-8' : 'text/plain;charset=utf-8';
+    const blob = new Blob([text], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -289,5 +290,6 @@ export function triggerTextDownload(filename: string, text: string): void {
 /** Tên file gợi ý khi tải nội dung về (theo tiêu đề + format). */
 export function suggestedFilename(item: SecureContent): string {
     const safe = item.title.trim().replace(/[^\p{L}\p{N}\-_ ]/gu, '').replace(/\s+/g, '-') || 'noi-dung';
-    return `${safe}.${item.format === 'markdown' ? 'md' : 'txt'}`;
+    const ext = item.format === 'markdown' ? 'md' : item.format === 'html' ? 'html' : 'txt';
+    return `${safe}.${ext}`;
 }

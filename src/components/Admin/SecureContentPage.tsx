@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
     FileLock2, Plus, Trash2, Download, Eye, X, Loader2, Check, FileText, Lock,
-    Folder, FolderPlus, FolderInput, ChevronRight, Home, Pencil,
+    Folder, FolderPlus, FolderInput, ChevronRight, Home, Pencil, Code2,
 } from 'lucide-react';
 import { EmailAuthProvider, reauthenticateWithCredential, type User } from 'firebase/auth';
 import {
@@ -21,6 +21,7 @@ import {
     type SecureFolder,
 } from '../../services/firebase/secureContents';
 import { MarkdownContent } from '../common/markdownUtils';
+import HtmlFrame from '../common/HtmlFrame';
 
 const formatDate = (ms: number) =>
     new Date(ms).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -60,6 +61,24 @@ const buildBreadcrumb = (folders: SecureFolder[], folderId: string | null): Secu
         cur = cur.parentId ? byId.get(cur.parentId) : undefined;
     }
     return path;
+};
+
+const FORMAT_LABEL: Record<SecureContentFormat, string> = {
+    text: 'Text thường',
+    markdown: 'Markdown',
+    html: 'HTML page',
+};
+
+const FORMAT_ICON: Record<SecureContentFormat, React.ReactNode> = {
+    text: <FileText size={15} />,
+    markdown: <FileText size={15} />,
+    html: <Code2 size={15} />,
+};
+
+const FORMAT_PLACEHOLDER: Record<SecureContentFormat, string> = {
+    text: 'Nhập nội dung text bất kỳ...',
+    markdown: '# Tiêu đề\n\nNội dung markdown...',
+    html: '<!doctype html>\n<html>\n<head>\n  <meta charset="utf-8">\n  <title>Trang của tôi</title>\n  <style>body { font-family: sans-serif; }</style>\n</head>\n<body>\n  <h1>Xin chào</h1>\n</body>\n</html>',
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -115,13 +134,13 @@ const CreateContentForm: React.FC<{
                     <div>
                         <label className="block text-xs font-bold text-gray-600 mb-2 uppercase tracking-wide">Định dạng</label>
                         <div className="flex gap-2">
-                            {(['text', 'markdown'] as const).map(f => (
+                            {(['text', 'markdown', 'html'] as const).map(f => (
                                 <button type="button" key={f} onClick={() => setFormat(f)}
                                     className={`flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg border-2 transition ${
                                         format === f ? 'border-[#1A73E8] bg-blue-50 text-[#1A73E8]' : 'border-gray-200 text-gray-500 hover:border-gray-400'
                                     }`}>
-                                    <FileText size={15} />
-                                    {f === 'markdown' ? 'Markdown' : 'Text thường'}
+                                    {FORMAT_ICON[f]}
+                                    {FORMAT_LABEL[f]}
                                 </button>
                             ))}
                         </div>
@@ -130,7 +149,7 @@ const CreateContentForm: React.FC<{
                     <div>
                         <div className="flex items-center justify-between mb-1">
                             <label className="block text-xs font-bold text-gray-600">Nội dung <span className="text-red-500">*</span></label>
-                            {format === 'markdown' && (
+                            {format !== 'text' && (
                                 <button type="button" onClick={() => setShowPreview(p => !p)} className="text-xs font-semibold text-[#1A73E8] hover:underline">
                                     {showPreview ? 'Ẩn xem trước' : 'Xem trước'}
                                 </button>
@@ -140,13 +159,19 @@ const CreateContentForm: React.FC<{
                             <div className="border border-gray-200 rounded-lg p-4 max-h-80 overflow-y-auto bg-white">
                                 {body.trim() ? <MarkdownContent content={body} /> : <p className="text-gray-400 text-sm">Chưa có nội dung.</p>}
                             </div>
+                        ) : showPreview && format === 'html' ? (
+                            <div className="border border-gray-200 rounded-lg overflow-hidden">
+                                {body.trim()
+                                    ? <HtmlFrame html={body} title="Xem trước HTML" className="h-96" />
+                                    : <p className="text-gray-400 text-sm p-4">Chưa có nội dung.</p>}
+                            </div>
                         ) : (
                             <textarea
                                 value={body}
                                 onChange={e => setBody(e.target.value)}
                                 rows={12}
                                 className="argon-input w-full font-mono text-sm leading-relaxed"
-                                placeholder={format === 'markdown' ? '# Tiêu đề\n\nNội dung markdown...' : 'Nhập nội dung text bất kỳ...'}
+                                placeholder={FORMAT_PLACEHOLDER[format]}
                             />
                         )}
                     </div>
@@ -380,41 +405,45 @@ const ViewContentModal: React.FC<{
     }, [item]);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-start md:items-center justify-center p-4 overflow-y-auto bg-black/50 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden my-8 flex flex-col max-h-[90vh]">
-                <div className="p-5 border-b border-gray-100 flex items-center justify-between">
-                    <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2 min-w-0">
-                        <Eye size={18} className="text-[#1A73E8] flex-shrink-0" />
-                        <span className="truncate">{item.title}</span>
-                    </h3>
-                    <button onClick={onClose} className="hover:bg-gray-100 p-1.5 rounded-full transition"><X size={20} /></button>
-                </div>
-
-                <div className="p-6 overflow-y-auto flex-grow">
-                    {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
-                    {!error && content === null && (
-                        <div className="flex items-center justify-center py-12 text-gray-400 gap-2">
-                            <Loader2 size={20} className="animate-spin" /> Đang giải mã...
-                        </div>
-                    )}
+        <div className="fixed inset-0 z-50 bg-white flex flex-col">
+            <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-3 flex-shrink-0">
+                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2 min-w-0">
+                    <Eye size={18} className="text-[#1A73E8] flex-shrink-0" />
+                    <span className="truncate">{item.title}</span>
+                    <span className="text-xs uppercase font-medium text-gray-400 flex-shrink-0">{item.format}</span>
+                </h3>
+                <div className="flex items-center gap-2 flex-shrink-0">
                     {content !== null && (
-                        item.format === 'markdown'
-                            ? <MarkdownContent content={content} />
-                            : <pre className="whitespace-pre-wrap break-words text-sm text-gray-700 font-mono leading-relaxed">{content}</pre>
-                    )}
-                </div>
-
-                {content !== null && (
-                    <div className="p-4 border-t border-gray-100 flex justify-end">
                         <button
                             onClick={() => triggerTextDownload(suggestedFilename(item), content)}
                             className="argon-button-gradient flex items-center gap-2 text-sm"
                         >
                             <Download size={16} /> Tải file
                         </button>
-                    </div>
-                )}
+                    )}
+                    <button onClick={onClose} title="Đóng" className="hover:bg-gray-100 p-1.5 rounded-full transition"><X size={20} /></button>
+                </div>
             </div>
+
+            {content !== null && item.format === 'html' ? (
+                <HtmlFrame html={content} title={item.title} className="flex-grow min-h-0" />
+            ) : (
+                <div className="overflow-y-auto flex-grow min-h-0">
+                    <div className="max-w-5xl mx-auto p-6">
+                        {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+                        {!error && content === null && (
+                            <div className="flex items-center justify-center py-12 text-gray-400 gap-2">
+                                <Loader2 size={20} className="animate-spin" /> Đang giải mã...
+                            </div>
+                        )}
+                        {content !== null && (
+                            item.format === 'markdown'
+                                ? <MarkdownContent content={content} />
+                                : <pre className="whitespace-pre-wrap break-words text-sm text-gray-700 font-mono leading-relaxed">{content}</pre>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
@@ -566,7 +595,7 @@ const SecureContentPage: React.FC<{ user: User }> = ({ user }) => {
                     <p className="text-gray-500 font-medium">
                         {currentFolderId ? 'Thư mục này đang trống' : 'Chưa có nội dung nào'}
                     </p>
-                    <p className="text-gray-400 text-sm mt-1">Thêm text hoặc markdown, hệ thống sẽ mã hoá và lưu lại</p>
+                    <p className="text-gray-400 text-sm mt-1">Thêm text, markdown hoặc HTML, hệ thống sẽ mã hoá và lưu lại</p>
                 </div>
             ) : (
                 <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-50">

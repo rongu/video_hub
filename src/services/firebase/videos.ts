@@ -10,7 +10,7 @@ export { ref, uploadBytesResumable, getDownloadURL };
 // 1. ĐỊNH NGHĨA TYPE
 // =================================================================
 
-export type LessonType = 'video' | 'quiz' | 'text' | 'custom' | 'audio';
+export type LessonType = 'video' | 'quiz' | 'text' | 'html' | 'custom' | 'audio';
 
 export interface BlockAudio {
     id: string;
@@ -139,7 +139,7 @@ export async function addVideo(
     if (type === 'video') {
         docData.videoUrl = videoUrl;
         docData.storagePath = storagePath;
-    } else if (type === 'text') {
+    } else if (type === 'text' || type === 'html') {
         docData.content = content;
     } else if (type === 'quiz') {
         docData.quizData = quizData;

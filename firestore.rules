@@ -35,7 +35,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // 4b. Nội dung mã hoá (text / markdown) — CHỈ ADMIN đọc & ghi
+    // 4b. Nội dung mã hoá (text / markdown / html) — CHỈ ADMIN đọc & ghi
     // {document=**} để bao luôn subcollection "chunks" (ciphertext lớn bị chia nhỏ)
     match /artifacts/{appId}/public/data/secureContents/{document=**} {
       allow read, write: if isAdmin();

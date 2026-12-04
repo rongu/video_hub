@@ -2,7 +2,7 @@
 import { 
     ChevronLeft, List, Loader2, CheckCircle2, Circle, Lock, X, Phone, MessageCircle, ArrowRight, 
     PlayCircle, FileText, HelpCircle, AlertCircle, RefreshCcw, Check, ChevronRight, 
-    Volume2, LayoutTemplate, Headphones, Plus, Minus, Video as VideoIcon, Languages, ChevronUp, ChevronDown, BookOpen, Menu, Layers
+    Volume2, LayoutTemplate, Headphones, Code2, Maximize2, Minimize2, Plus, Minus, Video as VideoIcon, Languages, ChevronUp, ChevronDown, BookOpen, Menu, Layers
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { 
@@ -26,6 +26,7 @@ import {
     MarkdownContent,
     MarkdownWithInlineAudio,
 } from '../components/common/markdownUtils';
+import HtmlFrame from '../components/common/HtmlFrame';
 import type { PageType } from '../App';
 
 interface CourseDetailPageProps {
@@ -409,6 +410,14 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
     const [course, setCourse] = useState<Course | null>(null);
     const [videos, setVideos] = useState<Video[]>([]);
     const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+    const [htmlFullscreen, setHtmlFullscreen] = useState(false);
+    useEffect(() => { setHtmlFullscreen(false); }, [selectedVideo?.id]);
+    useEffect(() => {
+        if (!htmlFullscreen) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setHtmlFullscreen(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [htmlFullscreen]);
     const [loading, setLoading] = useState(true);
     const [showContactModal, setShowContactModal] = useState(false);
     const [showRoadmap, setShowRoadmap] = useState(false);
@@ -621,6 +630,36 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
             );
         }
 
+        if (selectedVideo.type === 'html') {
+            const title = tr_h(selectedVideo.title as any);
+            const html = selectedVideo.content || '';
+            if (htmlFullscreen) {
+                return (
+                    <div className="fixed inset-0 z-50 bg-white flex flex-col">
+                        <div className="px-4 py-2 border-b border-gray-100 flex items-center justify-between gap-3 flex-shrink-0">
+                            <h2 className="font-bold text-gray-800 truncate flex items-center"><Code2 className="mr-2 text-violet-600 flex-shrink-0" size={18}/> {title}</h2>
+                            <button onClick={() => setHtmlFullscreen(false)} className="flex items-center gap-1 text-sm font-semibold text-gray-600 hover:text-[#1A73E8] px-3 py-1.5 rounded-lg hover:bg-blue-50 transition flex-shrink-0"><Minimize2 size={16}/> Thu nhỏ</button>
+                        </div>
+                        <HtmlFrame key={selectedVideo.id} html={html} title={title} className="flex-grow min-h-0" />
+                    </div>
+                );
+            }
+            return (
+                <div className="w-full bg-white py-8 px-6 md:px-10">
+                    <div className="pb-10">
+                        <div className="border-b border-gray-100 pb-6 mb-6 flex items-start justify-between gap-4">
+                            <h2 className="text-3xl font-bold text-gray-900 flex items-center"><Code2 className="mr-3 text-violet-600 flex-shrink-0" size={32}/> {title}</h2>
+                            <button onClick={() => setHtmlFullscreen(true)} className="flex items-center gap-1 text-sm font-semibold text-gray-600 hover:text-[#1A73E8] px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-blue-50 transition flex-shrink-0"><Maximize2 size={16}/> Toàn màn hình</button>
+                        </div>
+                        {html.trim()
+                            ? <div className="border border-gray-100 rounded-xl overflow-hidden"><HtmlFrame key={selectedVideo.id} html={html} title={title} className="h-[75vh]" /></div>
+                            : <p className="text-gray-400">{t('detail.content_updating')}</p>}
+                        <div className="mt-12 pt-8 border-t border-gray-100 flex justify-center"><button onClick={() => handleMarkComplete(selectedVideo.id, true)} disabled={completedVideoIds.includes(selectedVideo.id)} className={`px-8 py-3 rounded-full font-bold transition flex items-center ${completedVideoIds.includes(selectedVideo.id) ? 'bg-green-100 text-green-700 cursor-default' : 'bg-[#1A73E8] text-white hover:bg-blue-700 shadow-lg'}`}>{completedVideoIds.includes(selectedVideo.id) ? <><CheckCircle2 className="mr-2"/> {t('detail.completed')}</> : <><Check className="mr-2"/> {t('detail.mark_complete')}</>}</button></div>
+                    </div>
+                </div>
+            );
+        }
+
         if (selectedVideo.type === 'text') {
             return (
                 <div className="w-full bg-white py-8 px-6 md:px-10">
@@ -700,7 +739,7 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
                         <div className="flex items-center space-x-4">
                              {selectedVideo && completedVideoIds.includes(selectedVideo.id) && <span className="bg-green-100 text-green-700 px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wide flex items-center"><CheckCircle2 size={12} className="mr-1" /> {t('detail.completed')}</span>}
                              <span className="text-gray-400 text-xs font-bold uppercase tracking-wide">{t('detail.lesson_counter', { current: videos.findIndex(v => v.id === selectedVideo?.id) + 1, total: videos.length })}</span>
-                             {selectedVideo?.type && selectedVideo.type !== 'video' && <span className={`px-2 py-0.5 text-[10px] font-bold uppercase rounded text-white ${selectedVideo.type === 'quiz' ? 'bg-orange-400' : selectedVideo.type === 'text' ? 'bg-blue-400' : selectedVideo.type === 'audio' ? 'bg-amber-400' : 'bg-pink-400'}`}>{selectedVideo.type === 'custom' ? 'Interactive' : selectedVideo.type}</span>}
+                             {selectedVideo?.type && selectedVideo.type !== 'video' && <span className={`px-2 py-0.5 text-[10px] font-bold uppercase rounded text-white ${selectedVideo.type === 'quiz' ? 'bg-orange-400' : selectedVideo.type === 'text' ? 'bg-blue-400' : selectedVideo.type === 'html' ? 'bg-violet-400' : selectedVideo.type === 'audio' ? 'bg-amber-400' : 'bg-pink-400'}`}>{selectedVideo.type === 'custom' ? 'Interactive' : selectedVideo.type}</span>}
                         </div>
                         <div className="pt-2"><MarkdownContent content={tr_h(course?.description) || ""} /></div>
                     </div>
@@ -772,7 +811,7 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
                                                                     </div>
                                                                     <span className={`text-sm truncate ${isActive ? 'font-bold text-gray-700' : 'text-gray-700'}`}>{tr_h(video.title as any)}</span>
                                                                 </div>
-                                                                {video.type === 'quiz' ? <HelpCircle size={16} className={`flex-shrink-0 ${isActive ? 'text-orange-600' : 'text-orange-300'}`} /> : video.type === 'text' ? <FileText size={16} className={`flex-shrink-0 ${isActive ? 'text-blue-600' : 'text-blue-300'}`} /> : video.type === 'custom' ? <LayoutTemplate size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-blue-300'}`} /> : video.type === 'audio' ? <Headphones size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-blue-300'}`} /> : <PlayCircle size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-gray-300 opacity-0 group-hover:opacity-100'}`} />}
+                                                                {video.type === 'quiz' ? <HelpCircle size={16} className={`flex-shrink-0 ${isActive ? 'text-orange-600' : 'text-orange-300'}`} /> : video.type === 'text' ? <FileText size={16} className={`flex-shrink-0 ${isActive ? 'text-blue-600' : 'text-blue-300'}`} /> : video.type === 'html' ? <Code2 size={16} className={`flex-shrink-0 ${isActive ? 'text-violet-600' : 'text-violet-300'}`} /> : video.type === 'custom' ? <LayoutTemplate size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-blue-300'}`} /> : video.type === 'audio' ? <Headphones size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-blue-300'}`} /> : <PlayCircle size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-gray-300 opacity-0 group-hover:opacity-100'}`} />}
                                                             </div>
                                                         );
                                                     })}
@@ -807,7 +846,7 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
                                                 </div>
                                                 <span className={`text-sm truncate ${isActive ? 'font-bold text-gray-700' : 'text-gray-700'}`}>{tr_h(video.title as any)}</span>
                                             </div>
-                                            {video.type === 'quiz' ? <HelpCircle size={16} className={`flex-shrink-0 ${isActive ? 'text-orange-600' : 'text-orange-300'}`} /> : video.type === 'text' ? <FileText size={16} className={`flex-shrink-0 ${isActive ? 'text-blue-600' : 'text-blue-300'}`} /> : video.type === 'custom' ? <LayoutTemplate size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-blue-300'}`} /> : video.type === 'audio' ? <Headphones size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-blue-300'}`} /> : <PlayCircle size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-gray-300 opacity-0 group-hover:opacity-100'}`} />}
+                                            {video.type === 'quiz' ? <HelpCircle size={16} className={`flex-shrink-0 ${isActive ? 'text-orange-600' : 'text-orange-300'}`} /> : video.type === 'text' ? <FileText size={16} className={`flex-shrink-0 ${isActive ? 'text-blue-600' : 'text-blue-300'}`} /> : video.type === 'html' ? <Code2 size={16} className={`flex-shrink-0 ${isActive ? 'text-violet-600' : 'text-violet-300'}`} /> : video.type === 'custom' ? <LayoutTemplate size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-blue-300'}`} /> : video.type === 'audio' ? <Headphones size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-blue-300'}`} /> : <PlayCircle size={16} className={`flex-shrink-0 ${isActive ? 'text-[#1A73E8]' : 'text-gray-300 opacity-0 group-hover:opacity-100'}`} />}
                                         </div>
                                     );
                                 })
