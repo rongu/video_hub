@@ -42,6 +42,8 @@ export const vi = {
             "audio_lesson": "Bài học Audio",
             "theory_lesson": "Bài giảng lý thuyết",
             "content_updating": "Đang cập nhật...",
+            "content_loading": "Đang tải nội dung...",
+            "content_load_error": "Không tải được nội dung bài học. Vui lòng tải lại trang.",
             "mark_complete": "Đánh dấu đã học xong",
             "completed": "Đã hoàn thành",
             "register_modal_title": "Đăng ký học tập",

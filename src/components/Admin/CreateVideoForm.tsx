@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
     addVideo,
     updateVideo, // [NEW] Hàm update
+    loadVideoContent,
     ref,
     uploadBytesResumable,
     getDownloadURL,
@@ -57,6 +58,8 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
     const [title, setTitle] = useState('');       // Tiếng Việt (bắt buộc)
     const [titleJa, setTitleJa] = useState('');   // Tiếng Nhật (tùy chọn)
     const [textContent, setTextContent] = useState('');
+    // Đang edit bài có nội dung lớn: khoá nút lưu tới khi tải xong, tránh ghi đè bằng nội dung trống
+    const [contentReady, setContentReady] = useState(!initialVideo?.contentChunkCount);
 
     // Lấy text gốc theo từng ngôn ngữ từ field đa ngôn ngữ (string cũ hoặc object mới)
     const getRaw = (field: MultilingualField | undefined, lang: 'vi' | 'ja'): string => {
@@ -114,6 +117,16 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
             }
         }
     }, [initialVideo]);
+
+    useEffect(() => {
+        if (!initialVideo?.contentChunkCount) { setContentReady(true); return; }
+        let alive = true;
+        setContentReady(false);
+        loadVideoContent(courseId, initialVideo)
+            .then(text => { if (alive) { setTextContent(text); setContentReady(true); } })
+            .catch(err => { if (alive) setError(err instanceof Error ? err.message : 'Không tải được nội dung bài học.'); });
+        return () => { alive = false; };
+    }, [courseId, initialVideo]);
 
     // --- HANDLERS ---
 
@@ -525,8 +538,9 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
                                     <textarea 
                                         className={`w-full p-3 border border-gray-300 rounded-lg font-mono text-sm focus:border-[#1A73E8] outline-none transition ${contentType === 'html' ? 'h-80' : 'h-48'}`}
                                         value={textContent} 
+                                        disabled={!contentReady}
                                         onChange={(e) => setTextContent(e.target.value)} 
-                                        placeholder={contentType === 'quiz' ? '[{"question": "...", "answers": ["A", "B"], "correct": 0}]' : contentType === 'html' ? '<!doctype html>\n<html>\n<head><meta charset="utf-8"><style>body{font-family:sans-serif}</style></head>\n<body>\n  <h1>Bài học</h1>\n</body>\n</html>' : 'Nội dung bài học...'}
+                                        placeholder={!contentReady ? 'Đang tải nội dung...' : contentType === 'quiz' ? '[{"question": "...", "answers": ["A", "B"], "correct": 0}]' : contentType === 'html' ? '<!doctype html>\n<html>\n<head><meta charset="utf-8"><style>body{font-family:sans-serif}</style></head>\n<body>\n  <h1>Bài học</h1>\n</body>\n</html>' : 'Nội dung bài học...'}
                                     />
                                 )}
                             </div>
@@ -537,13 +551,13 @@ const CreateVideoForm: React.FC<CreateVideoFormProps> = ({
                 {/* SUBMIT BUTTON */}
                 <button 
                     type="submit" 
-                    disabled={uploading || !selectedSessionId} 
+                    disabled={uploading || !selectedSessionId || !contentReady} 
                     className={`w-full flex justify-center py-4 px-4 border border-transparent rounded-lg text-base font-bold text-white transition duration-200 mt-6 ${
-                        uploading || !selectedSessionId 
+                        uploading || !selectedSessionId || !contentReady 
                         ? 'bg-gray-300 cursor-not-allowed' 
                         : ''
                     }`}
-                    style={!(uploading || !selectedSessionId) ? {background: 'linear-gradient(195deg, #49A3F1, #1A73E8)', boxShadow: '0 3px 5px -1px rgba(26,115,232,0.2)'} : {}}
+                    style={!(uploading || !selectedSessionId || !contentReady) ? {background: 'linear-gradient(195deg, #49A3F1, #1A73E8)', boxShadow: '0 3px 5px -1px rgba(26,115,232,0.2)'} : {}}
                 >
                     {uploading ? <Loader2 className="animate-spin mr-2" /> : <Save size={20} className="mr-2"/>}
                     {uploading ? 'Đang xử lý...' : (isEditing ? 'Cập nhật Thay đổi' : 'Lưu & Thêm mới')}

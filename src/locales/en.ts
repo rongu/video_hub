@@ -42,6 +42,8 @@ export const en = {
             "audio_lesson": "Audio Lesson",
             "theory_lesson": "Theory Lesson",
             "content_updating": "Updating...",
+            "content_loading": "Loading content...",
+            "content_load_error": "Could not load the lesson. Please reload the page.",
             "mark_complete": "Mark as Completed",
             "completed": "Completed",
             "register_modal_title": "Enrollment",

@@ -1,4 +1,7 @@
-import { doc, serverTimestamp, writeBatch, increment, query, where, orderBy, onSnapshot, updateDoc } from 'firebase/firestore';
+import {
+    collection, doc, serverTimestamp, writeBatch, increment, query, where, orderBy, onSnapshot,
+    getDoc, getDocs, deleteField, type DocumentReference, type WriteBatch,
+} from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 import { getFirestoreDb, getFirebaseStorage, getVideosCollectionRef, getCourseDocRef, getCoursesCollectionRef, type MultilingualField } from './config';
@@ -97,6 +100,7 @@ export interface Video {
     videoUrl?: string;       
     storagePath?: string;    
     content?: string;        
+    contentChunkCount?: number; // > 0: nội dung lớn, nằm trong subcollection "chunks" (content để trống)
     quizData?: string; 
     audioUrl?: string; 
     blockData?: LessonBlock[]; 
@@ -107,6 +111,64 @@ export const generateVideoId = () => uuidv4();
 const getVideoDocRef = (courseId: string, videoId: string) => {
     const videosRef = getVideosCollectionRef(courseId);
     return doc(videosRef, videoId);
+}
+
+// =================================================================
+// 1b. NỘI DUNG LỚN (chia chunk vì Firestore giới hạn 1 MiB / document)
+// =================================================================
+
+const MAX_CONTENT_BYTES = 5 * 1024 * 1024; // 5MB — một lần commit của Firestore tối đa 10 MiB
+// Tính theo ký tự: 1 ký tự tối đa 3 bytes UTF-8 nên mỗi chunk ≤ 900KB kể cả khi toàn tiếng Việt / Nhật
+const CONTENT_CHUNK_CHARS = 300_000;
+
+const splitContent = (text: string): string[] => {
+    const chunks: string[] = [];
+    let start = 0;
+    while (start < text.length) {
+        let end = Math.min(start + CONTENT_CHUNK_CHARS, text.length);
+        // Không cắt giữa surrogate pair (emoji...), nếu không ký tự đó sẽ bị hỏng khi lưu
+        const last = text.charCodeAt(end - 1);
+        if (end < text.length && last >= 0xd800 && last <= 0xdbff) end--;
+        chunks.push(text.slice(start, end));
+        start = end;
+    }
+    return chunks;
+};
+
+const getChunksCollectionRef = (videoRef: DocumentReference) => collection(videoRef, 'chunks');
+
+/** Thêm vào batch lệnh xoá các chunk [from, count) của một bài học. */
+export const deleteContentChunks = (
+    batch: WriteBatch, videoRef: DocumentReference, count: number | undefined, from = 0,
+): void => {
+    for (let i = from; i < (count ?? 0); i++) batch.delete(doc(getChunksCollectionRef(videoRef), String(i)));
+};
+
+/** Ghi các chunk (nếu cần) vào batch, trả về nội dung inline và số chunk để lưu ở document bài học. */
+const writeContent = (
+    batch: WriteBatch, videoRef: DocumentReference, text: string,
+): { content: string; chunkCount: number } => {
+    if (text.length <= CONTENT_CHUNK_CHARS) return { content: text, chunkCount: 0 };
+
+    const bytes = new TextEncoder().encode(text).length;
+    if (bytes > MAX_CONTENT_BYTES) {
+        throw new Error(`Nội dung quá lớn (${(bytes / (1024 * 1024)).toFixed(1)}MB, tối đa ${MAX_CONTENT_BYTES / (1024 * 1024)}MB).`);
+    }
+    const chunks = splitContent(text);
+    chunks.forEach((data, index) => {
+        batch.set(doc(getChunksCollectionRef(videoRef), String(index)), { index, total: chunks.length, data });
+    });
+    return { content: '', chunkCount: chunks.length };
+};
+
+/** Lấy nội dung đầy đủ của bài học, tự ghép lại nếu đã bị chia chunk. */
+export async function loadVideoContent(courseId: string, video: Video): Promise<string> {
+    if (!video.contentChunkCount) return video.content ?? '';
+    const snap = await getDocs(query(getChunksCollectionRef(getVideoDocRef(courseId, video.id)), orderBy('index', 'asc')));
+    if (snap.empty || snap.size !== snap.docs[0].data().total) {
+        throw new Error('Không tải được đầy đủ nội dung bài học. Vui lòng tải lại trang.');
+    }
+    return snap.docs.map(d => d.data().data as string).join('');
 }
 
 // =================================================================
@@ -152,6 +214,12 @@ export async function addVideo(
         docData.storagePath = storagePath; 
     }
 
+    if (typeof docData.content === 'string') {
+        const { content: inline, chunkCount } = writeContent(batch, vRef, docData.content);
+        docData.content = inline;
+        if (chunkCount > 0) docData.contentChunkCount = chunkCount;
+    }
+
     batch.set(vRef, docData);
     batch.update(getCourseDocRef(courseId), { videoCount: increment(1), updatedAt: serverTimestamp() });
     batch.update(sRef, { videoCount: increment(1), updatedAt: serverTimestamp() });
@@ -180,7 +248,10 @@ export const deleteVideo = async (courseId: string, sessionId: string, videoId: 
         });
     }
 
-    batch.delete(doc(getVideosCollectionRef(courseId), videoId));
+    const vRef = getVideoDocRef(courseId, videoId);
+    const snap = await getDoc(vRef);
+    deleteContentChunks(batch, vRef, snap.data()?.contentChunkCount);
+    batch.delete(vRef);
     batch.update(getCourseDocRef(courseId), { videoCount: increment(-1), updatedAt: serverTimestamp() });
     batch.update(sRef, { videoCount: increment(-1), updatedAt: serverTimestamp() });
     await batch.commit();
@@ -196,5 +267,15 @@ export async function updateVideo(
         if (value !== undefined) acc[key] = value;
         return acc;
     }, {} as any);
-    await updateDoc(videoDocRef, validData);
+
+    const batch = writeBatch(getFirestoreDb());
+    if (typeof validData.content === 'string') {
+        const oldCount = (await getDoc(videoDocRef)).data()?.contentChunkCount;
+        const { content, chunkCount } = writeContent(batch, videoDocRef, validData.content);
+        deleteContentChunks(batch, videoDocRef, oldCount, chunkCount); // chunk thừa của bản cũ
+        validData.content = content;
+        validData.contentChunkCount = chunkCount > 0 ? chunkCount : deleteField();
+    }
+    batch.update(videoDocRef, validData);
+    await batch.commit();
 }

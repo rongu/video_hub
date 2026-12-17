@@ -7,6 +7,7 @@ import {
     getSessionsCollectionRef, getVideosCollectionRef, getCourseDocRef,
     type MultilingualField
 } from './config';
+import { deleteContentChunks } from './videos';
 
 export interface Session {
     id: string;
@@ -83,7 +84,9 @@ export const deleteSession = async (courseId: string, sessionId: string): Promis
     let deletedVideoCount = 0;
     allVideos.forEach(v => {
         if (idsToDelete.has(v.sessionId)) {
-            batch.delete(doc(getVideosCollectionRef(courseId), v.id));
+            const vRef = doc(getVideosCollectionRef(courseId), v.id);
+            deleteContentChunks(batch, vRef, v.contentChunkCount);
+            batch.delete(vRef);
             deletedVideoCount++;
             if (v.storagePath) storagePathsToDelete.push(v.storagePath);
         }

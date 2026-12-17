@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore';
 import { ref, deleteObject, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getFirestoreDb, getFirebaseStorage, getVideosCollectionRef, getSessionsCollectionRef, getCourseDocRef, getCoursesCollectionRef, type MultilingualField } from './config';
-import { type Video } from './videos';
+import { deleteContentChunks, type Video } from './videos';
 
 // [UPDATE] Cập nhật Interface Course để dùng MultilingualField
 export interface Course {
@@ -99,6 +99,7 @@ export const deleteCourse = async (courseId: string): Promise<void> => {
         if (data.storagePath) {
             storagePaths.push(data.storagePath);
         }
+        deleteContentChunks(batch, docSnap.ref, data.contentChunkCount);
         batch.delete(docSnap.ref); 
     });
 

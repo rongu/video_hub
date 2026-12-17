@@ -20,6 +20,7 @@ import {
 } from '../services/firebase';
 import { useUserProgress } from '../hooks/useUserProgress';
 import { useCourseSessions } from '../hooks/useCourseSessions';
+import { useLessonContent } from '../hooks/useLessonContent';
 import LanguageSwitcher from '../components/common/LanguageSwitcher';
 import {
     speakText,
@@ -410,6 +411,7 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
     const [course, setCourse] = useState<Course | null>(null);
     const [videos, setVideos] = useState<Video[]>([]);
     const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+    const lesson = useLessonContent(courseId, selectedVideo);
     const [htmlFullscreen, setHtmlFullscreen] = useState(false);
     useEffect(() => { setHtmlFullscreen(false); }, [selectedVideo?.id]);
     useEffect(() => {
@@ -617,13 +619,16 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
             );
         }
 
+        if (lesson.loading) return <div className="w-full bg-white py-24 flex items-center justify-center text-gray-400 gap-2"><Loader2 size={20} className="animate-spin" /> {t('detail.content_loading')}</div>;
+        if (lesson.error) return <div className="w-full bg-white py-24 px-6 flex items-center justify-center text-red-500 gap-2"><AlertCircle size={20} /> {t('detail.content_load_error')}</div>;
+
         if (selectedVideo.type === 'audio') {
             return (
                 <div className="w-full bg-white py-8 px-6 md:px-10">
                     <div className="pb-10">
                         <div className="border-b border-gray-100 pb-6 mb-8"><h2 className="text-3xl font-bold text-gray-900 mb-2 flex items-center"><Headphones className="mr-3 text-[#1A73E8]" size={32}/> {tr_h(selectedVideo.title as any)}</h2><p className="text-gray-500 font-medium text-sm">{t('detail.audio_lesson')}</p></div>
                         <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100 mb-8 flex flex-col items-center justify-center"><div className="w-full max-w-md"><audio controls className="w-full" controlsList="nodownload"><source src={selectedVideo.audioUrl} type="audio/mpeg" /></audio></div></div>
-                        {selectedVideo.content && <div className="mb-6"><h3 className="font-bold uppercase text-gray-400 text-xs tracking-wide mb-4">Nội dung chi tiết</h3><MarkdownContent content={selectedVideo.content} showOriginal={showOriginal} /></div>}
+                        {lesson.content && <div className="mb-6"><h3 className="font-bold uppercase text-gray-400 text-xs tracking-wide mb-4">Nội dung chi tiết</h3><MarkdownContent content={lesson.content} showOriginal={showOriginal} /></div>}
                         <div className="mt-12 pt-8 border-t border-gray-100 flex justify-center"><button onClick={() => handleMarkComplete(selectedVideo.id, true)} disabled={completedVideoIds.includes(selectedVideo.id)} className={`px-8 py-3 rounded-full font-bold transition flex items-center ${completedVideoIds.includes(selectedVideo.id) ? 'bg-green-100 text-green-700 cursor-default' : 'bg-[#1A73E8] text-white hover:bg-blue-700 shadow-lg'}`}>{completedVideoIds.includes(selectedVideo.id) ? <><CheckCircle2 className="mr-2"/> {t('detail.completed')}</> : <><Check className="mr-2"/> {t('detail.mark_complete')}</>}</button></div>
                     </div>
                 </div>
@@ -632,7 +637,7 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
 
         if (selectedVideo.type === 'html') {
             const title = tr_h(selectedVideo.title as any);
-            const html = selectedVideo.content || '';
+            const html = lesson.content;
             if (htmlFullscreen) {
                 return (
                     <div className="fixed inset-0 z-50 bg-white flex flex-col">
@@ -665,7 +670,7 @@ const CourseDetailPage: React.FC<CourseDetailPageProps> = ({ courseId, onNavigat
                 <div className="w-full bg-white py-8 px-6 md:px-10">
                     <div className="pb-10">
                         <div className="border-b border-gray-100 pb-6 mb-8"><h2 className="text-3xl font-bold text-gray-900 mb-2 flex items-center"><FileText className="mr-3 text-[#1A73E8]" size={32}/> {tr_h(selectedVideo.title as any)}</h2><p className="text-gray-500 font-medium text-sm">{t('detail.theory_lesson')}</p></div>
-                        <MarkdownContent content={selectedVideo.content || t('detail.content_updating')} showOriginal={showOriginal} />
+                        <MarkdownContent content={lesson.content || t('detail.content_updating')} showOriginal={showOriginal} />
                         <div className="mt-12 pt-8 border-t border-gray-100 flex justify-center"><button onClick={() => handleMarkComplete(selectedVideo.id, true)} disabled={completedVideoIds.includes(selectedVideo.id)} className={`px-8 py-3 rounded-full font-bold transition flex items-center ${completedVideoIds.includes(selectedVideo.id) ? 'bg-green-100 text-green-700 cursor-default' : 'bg-[#1A73E8] text-white hover:bg-blue-700 shadow-lg'}`}>{completedVideoIds.includes(selectedVideo.id) ? <><CheckCircle2 className="mr-2"/> {t('detail.completed')}</> : <><Check className="mr-2"/> {t('detail.mark_complete')}</>}</button></div>
                     </div>
                 </div>
